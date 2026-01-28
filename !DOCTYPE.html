@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>企業エピソードクイズ（指定21社・完全版）</title>
+<style>
+    body { font-family: "Helvetica Neue", Arial, sans-serif; background-color: #f0f2f5; padding: 10px; text-align: center; color: #333; }
+    .container { max-width: 700px; margin: 0 auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    h1 { font-size: 20px; margin-bottom: 5px; color: #0056b3; }
+    .sub-title { font-size: 12px; color: #666; margin-bottom: 15px; }
+    
+    /* 問題文エリア */
+    .question-box { 
+        font-size: 15px; 
+        line-height: 1.8; 
+        font-weight: bold; 
+        margin: 15px 0; 
+        min-height: 110px; 
+        display: flex; 
+        align-items: center; 
+        justify-content: center; 
+        background: #eef; 
+        padding: 20px; 
+        border-radius: 8px; 
+        text-align: left; 
+        word-break: break-all; 
+    }
+
+    /* 選択肢ボタン */
+    .options { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+    button { 
+        padding: 12px; 
+        font-size: 14px; 
+        cursor: pointer; 
+        border: 1px solid #ccc; 
+        background: #fff; 
+        border-radius: 6px; 
+        transition: 0.2s; 
+        color: #333; 
+        font-weight: 500;
+    }
+    button:hover { background-color: #f0f8ff; border-color: #0056b3; }
+    button:active { background-color: #e0efff; }
+    
+    button.correct { background-color: #d4edda; border-color: #c3e6cb; color: #155724; }
+    button.wrong { background-color: #f8d7da; border-color: #f5c6cb; color: #721c24; }
+    
+    /* 結果・解説エリア */
+    .result-area { margin-top: 20px; text-align: left; display: none; }
+    .status-msg { font-size: 18px; font-weight: bold; margin-bottom: 15px; text-align: center; }
+    
+    .related-info { 
+        background-color: #fafafa; 
+        border-left: 5px solid #0056b3; 
+        padding: 15px; 
+        border-radius: 4px; 
+        font-size: 13px; 
+        line-height: 1.6; 
+    }
+    .related-title { 
+        font-weight: bold; 
+        color: #0056b3; 
+        margin-bottom: 8px; 
+        display: block; 
+        border-bottom: 1px solid #ddd; 
+        padding-bottom: 5px; 
+    }
+    .related-list { margin: 0; padding-left: 20px; max-height: 250px; overflow-y: auto; }
+    .related-list li { margin-bottom: 10px; }
+
+    .next-btn { 
+        margin: 20px auto 0; 
+        padding: 12px 40px; 
+        background-color: #333; 
+        color: white; 
+        border: none; 
+        font-weight: bold; 
+        border-radius: 30px; 
+        display: block; 
+        cursor: pointer; 
+    }
+    .score-board { font-size: 16px; margin-bottom: 15px; font-weight: bold; }
+    
+    @media (max-width: 480px) {
+        .options { grid-template-columns: 1fr; }
+        .question-box { font-size: 14px; }
+        .container { padding: 15px; }
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1>企業エピソードクイズ（指定21社）</h1>
+    <p class="sub-title">指定21社の記述を全文・省略なしで収録。<br>ランダムに23問出題されます。</p>
+    <div class="score-board">問 <span id="current-q">0</span> / 23 &nbsp;|&nbsp; 正解数: <span id="score">0</span></div>
+    
+    <div id="quiz-area">
+        <div class="question-box" id="question-text">読み込み中...</div>
+        <div class="options" id="options-container"></div>
+        
+        <div class="result-area" id="result-area">
+            <div class="status-msg" id="status-msg"></div>
+            <div class="related-info" id="related-info">
+                <span class="related-title" id="related-title"></span>
+                <ul class="related-list" id="related-list"></ul>
+            </div>
+            <button class="next-btn" id="next-btn" onclick="nextQuestion()">次の問題へ</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// 指定21社の記述全文データプール
+const quizDataPool = [
+    // --- 野村證券 ---
+    { q: "「飲みに行くぞ!と先輩からいわれたら断れない。行けば行ったで、芸をやれ、モノマネをやれ、となる」", a: "野村證券" },
+    { q: "「支店では、若手は朝7時までに出社するのが当然とされ、支店長でも7時半には来る」", a: "野村證券" },
+    { q: "「定時は8時40分だが、7時出社なので、毎日1時間40分ずつ、賃金が発生しない労働時間がある。そのギャップの大部分を占めるのが、『サービス早出』だ」", a: "野村證券" },
+    { q: "「まずは『新規で1日100件まわって、相手の名刺30枚をもらってこい』といった指示のもと、ひたすら新規開拓の名刺配りの日々が始まる」", a: "野村證券" },
+    { q: "「1階建ての雑居ビルの上から下まで、やくざの事務所も含め、ひたすら訪問して、あいさつまわりを続けます」", a: "野村證券" },
+    { q: "「1年目に辞める理由は、ほとんどが、詰められて(激しく叱責されて)辞めるケース。バカにならないとできないところがある」", a: "野村證券" },
+    { q: "「『考えるな! 動け!』の世界。上司のいうことは絶対」", a: "野村證券" },
+
+    // --- トヨタ自動車 ---
+    { q: "「工場の人たちはとくに気合いが入っていて、駅伝選手は毎日、走って鍛えています。昼休みに本社のまわりで走っている人が多いのは、そのためです」", a: "トヨタ" },
+    { q: "「選手として参加しなくても半強制的に応援に駆りだされるため、総勢1~2万人規模にもなります」", a: "トヨタ" },
+    { q: "「インフォーマル活動といって、『週4回以上走る』『週1回、休肝日(酒を飲まない日)を作る』といったものだ。明らかに個人の生活にまで、会社が入ってきている」", a: "トヨタ" },
+    { q: "「ほとんどの新入社員は、6000~9000円を払い、4畳半が中心の狭い独身寮に入る。交通が不便なので、入らざるをえない」", a: "トヨタ" },
+    { q: "「事務系としては、自分も含め、もっと残業時間を柔軟に増やしたいと思っている人が多い。月平均30時間に抑えねばならなくて、月5時間を超えると申請が必要なんです」", a: "トヨタ" },
+    { q: "「研修は、集合研修、販売研修、工場実習と秋口まで研修が続く。『もっとバリバリやらせるのかと思ったら、そうでもなかった』」", a: "トヨタ" },
+
+    // --- JTB ---
+    { q: "「『よし、通しに行くぞ!!』。ある支店では、20時になると、グループリーダーが部下に指示し、全員でタイムカードを通したあと、2時すぎまで残業するという」", a: "ＪＴＢ" },
+    { q: "「元社員の通報で労基署が入り、未払い残業代が一括で支払われ、約80万円の残業代を手にした社員もおり、『ボーナスより高い』と一躍有名になった」", a: "ＪＴＢ" },
+    { q: "「通常の旅行商品だけでなく、共通ギフト券やクレジットカード契約のノルマも隠され、毎朝、朝礼で達成状況を報告しなければならない」", a: "ＪＴＢ" },
+    { q: "「営業成績が抜群にいい人は、リクルートに引き抜かれる。それ以外は、ソニー生命の営業など、金融の営業に転職する人が多い」", a: "ＪＴＢ" },
+
+    // --- ソニー ---
+    { q: "「レク委員というものが決められ、ホテルで食事をしたり、温泉旅行に行ったりします。会社が1人1万5000円とかの補助をだす」", a: "ソニー" },
+    { q: "「社員の交流が薄くて、人間関係がドライすぎるから、会社が支援しているんです」", a: "ソニー" },
+    { q: "「上司と部下は、支配・従属の関係ではないので、部下は『君づけ』か『さんづけ』で呼ばれる。部下のほうも、上司を肩書きで呼ぶこともなく『さんづけ』だ」", a: "ソニー" },
+    { q: "「社内公募制により、部下が上司を選べる(嫌な上司からは逃げられる)ため、強権的な上司によるパワハラも起きにくい」", a: "ソニー" },
+    { q: "「携帯電話を開発していた同期が1人、寮で自殺しました。忙しいときは深夜3時まで勤務などあたりまえで、精神的に追い詰められる」", a: "ソニー" },
+    { q: "「新入社員の最初の集合研修は3日だけで、4日目には配属され、現場へと、確実につっこまれる。『習うより、慣れろ』の社風」", a: "ソニー" },
+    { q: "「1年目なのに、秋の技術交換会に出品する部品の設計を、突然、1人で任されてビックリした」", a: "ソニー" },
+    { q: "「研修は、自分に必要なものだけ、オプションで受講する」", a: "ソニー" },
+
+    // --- リクルート ---
+    { q: "「とにかくサークルっぽくて、上司をあだ名呼びすることもある。暑苦しいのが嫌いな人は、やめたほうがいい。社員が信者の宗教みたいなカルチャー」", a: "リクルート" },
+    { q: "「採用基準は、『一緒に働けると思った人』『いいと思ったヤツ』という、かなりアバウトなもの」", a: "リクルート" },
+    { q: "「かつて、フロム・エーの営業担当者が、目標を達成したお祝いの飲み会で飲みすぎて、25Fのビルの上から落ちて亡くなりました」", a: "リクルート" },
+    { q: "「3年ごとに1ヶ月まるまる休める『STEP休暇』があり、ハワイよりも、モロッコ、ブータンといった、普通でないところに行く人が多いです」", a: "リクルート" },
+    { q: "「同社の社員が『大統領のように働き、王様のように遊ぶ』といわれるゆえんである」", a: "リクルート" },
+    { q: "「入社3年目でほぼ全権限をもって、リクナビの画面を作っている」", a: "リクルート" },
+    { q: "「新人研修での名刺獲得競争で、1週間で550枚を集め1位になった伝説がある（トレンダーズ社長・経沢氏のエピソード）」", a: "リクルート" },
+
+    // --- JR東海 ---
+    { q: "「会長や社長はいまだにそれがいいと思っていて、社員に向かって、『私たちは家族だ、クビにすることはない』といった演説を好んでします」", a: "ＪＲ東海" },
+    { q: "「現業部門の新人には、アドバイザリー制度のもと、30代前半くらいまでの中堅社員が、6年にもわたってコーチングをする」", a: "ＪＲ東海" },
+    { q: "「仕事の面だけではなく、車のローンを組むといった個人的な話にも相談にのる」", a: "ＪＲ東海" },
+    { q: "「『時間は永遠にある』という感覚ですから。社内資料は、見た目が美しい必要があり、『てにをは』に気を使う」", a: "ＪＲ東海" },
+    { q: "「1分でも遅れると、『あれ? あいつどうなった?』といわれるカルチャー。現業部門では、遅刻は日勤教育」", a: "ＪＲ東海" },
+
+    // --- キヤノン ---
+    { q: "「営業部隊が社内にいないから、接待もない。殺伐としていないのは、いいところだと思う」", a: "キャノン" },
+    { q: "「2005年から寮を全廃した〇〇をはじめ、メーカー系が『仕事の成果とは関係ない』として住宅面の福利厚生を削減する」（※〇〇は社名）", a: "キャノン" },
+    { q: "「サッカーが好きな人は『今日、国立行くので帰ります』といって平気で帰る。御手洗会長の影響で、米国流の合理主義が浸透している」", a: "キャノン" },
+    { q: "「水曜のノー残業デーは徹底され、かりに残業をせざるをえなくなった場合、かわりのノー残業デーを、その部署が届けでなければならない」", a: "キャノン" },
+    { q: "「入社後の2年は研修期間だ。『ブラザー制度』と呼ばれるものがあり、中堅の先輩が教育係としてついて、約1年間、論文の発表まで教える」", a: "キャノン" },
+
+    // --- 日立製作所 ---
+    { q: "「上司が飲みに行くぞというと、断れない雰囲気。古い体質が残っている」", a: "日立" },
+    { q: "「360度評価を導入したが、結果は匿名で上長に伝えられるらしいが、それがどう活かされているのかはわからないという」", a: "日立" },
+    { q: "「残業を200時間やらされたのを苦に辞めた同期が1人います。裁量労働制は半期ごとの選択制だが、残業代カットになる恐れもある」", a: "日立" },
+    { q: "「最初の2年間、『研修員』として、会社のしくみを学ぶ。工場実習が3カ月ほどあり、2年間の研修の成果を、論文にまとめなければならない」", a: "日立" },
+    { q: "「教育熱心なのはいいが、最初の2年は詰め込み教育」", a: "日立" },
+
+    // --- サントリー ---
+    { q: "「『やってみなはれ』を社是とする」", a: "サントリー" },
+    { q: "「毎年8月上旬、この敷地内でビアパーティーがある。そこで新人芸(マツケンサンバの類)が行われる」", a: "サントリー" },
+    { q: "「『課長もわかっているので、「いっといで」という感じで快く送りだす』」", a: "サントリー" },
+    { q: "「家族ぐるみの運動会が行われるのだ。種目は、『玉入れ』『かけっこ』などで、まさにズブズブの運動会」", a: "サントリー" },
+    { q: "「部活動（バレー、バスケなど）も盛んである」", a: "サントリー" },
+    { q: "「部長も課長もみんなフランクでおもしろい人ばかり。『胃袋部長』などあだ名で呼ぶ」", a: "サントリー" },
+    { q: "「本社で21時以降に退社する者は記帳を求められ、役員から指導が入る（実質禁止）。逆に『息苦しい』との声も」", a: "サントリー" },
+
+    // --- 富士通 ---
+    { q: "「『1カ月でいうと、150時間の残業をやって、100時間だけつける(つまり150時間はサービス残業)という感じですかね』」", a: "富士通" },
+    { q: "「労使協定の上限（3ヶ月300時間）があるため、上限を超えないように調整している」", a: "富士通" },
+    { q: "「2002年に男性社員(当時23歳)が自殺したのは過労が原因だとして、2006年に労災と認定した。再調査で159時間と判明した」", a: "富士通" },
+    { q: "「課長以上を『幹部』と呼ぶが、全社員の3分の1ほどが幹部社員。幹部になると、セクハラでもしないかぎり降格はない安定志向」", a: "富士通" },
+
+    // --- 日本経済新聞社 ---
+    { q: "「『今日、逮捕へ』といった記事を夕刊に載せるために、血眼になる。夕刊など普通の社会人は読んでおらず、読んでいるのは、OBや退職者ばかりなのに」", a: "日本経済新聞社" },
+    { q: "「独裁体制（鶴田体制）が続き、軍隊的・内向きな体質」", a: "日本経済新聞社" },
+    { q: "「『企画をだすと、部下に対して、平気で15回もやり直させる上司がいて、むだに怖い』」", a: "日本経済新聞社" },
+    { q: "「『上司のなかでは答えがあるのに部下には教えない』」（※ベネッセ元社員の発言として紹介されているが、日経の傾向も同様であると記述）", a: "日本経済新聞社" },
+
+    // --- 東京海上 ---
+    { q: "「1990年代後半、神戸市の独身寮で、全員のベッド脇に、緊急通報用のボタンがつけられたという。寝たまま亡くなってしまった社員がいたからだ」", a: "東京海上" },
+    { q: "「丸の内本社では、2003年ごろから20時30分に消灯され、2度とつかない」", a: "東京海上" },
+    { q: "「『マイ蛍光灯』をもちこんでいる人もいますが、以前よりは早く帰るようになりました」", a: "東京海上" },
+    { q: "「トップダウンの社風で、360度評価など想像もできない」", a: "東京海上" },
+
+    // --- ANA ---
+    { q: "「まったく同じ内容、まさにカーボンコピーのような話を、〇〇とNTT東日本の社員からも聞いた。規制産業でドメスティックな会社には、共通の悩みがあるようだ」（※〇〇は社名）", a: "ＡＮＡ" },
+    { q: "「『売上げの数字をあげて業績に貢献しているだけの人よりも、数字が下がっても社内向けの説明をキッチリできて、よい印象を残せる人のほうが、評価が高い』」", a: "ＡＮＡ" },
+    { q: "「入社してから20代後半までの5年ほど、空港での切符切りや観客案内といった単純業務を担当することが多いため、転職が難しい」", a: "ＡＮＡ" },
+    { q: "「転職スキルが身につかないため、『就社』が大前提となる」", a: "ＡＮＡ" },
+
+    // --- NTT東日本 ---
+    { q: "「『部長クラスが頭デッカチで現場を知らないので、若手は膨大な量の説明資料を作らなければならない』」", a: "ＮＴＴ東日本" },
+    { q: "「『これで100点だと思ってるの?』と嫌味ないいかたで、ネチネチと文句をつけられ、突っ返される」", a: "ＮＴＴ東日本" },
+    { q: "「『精神的なストレスが多いので、マジメな人ほど潰されます』。隣の席の人が胃潰瘍で辞めたりする」", a: "ＮＴＴ東日本" },
+    { q: "「水・金はノー残業デーで、18時になると『帰れ!』と課長が皆にいう。組合が強い」", a: "ＮＴＴ東日本" },
+    { q: "「サービス残業が発見されると、課全体の連帯責任となり、『1週間残業禁止』といったペナルティーを課される」", a: "ＮＴＴ東日本" },
+    { q: "「『2時間年休』など、細かく休みが取れる制度がある」", a: "ＮＴＴ東日本" },
+
+    // --- ホンダ ---
+    { q: "「『有休を消化していないと、個人単位で呼びだされ、強引に休みを入れられます。データ上は100%消化になっています』」", a: "ホンダ" },
+    { q: "「『結局、データ上は休みにして、自宅にもち帰って仕事をするのがあたりまえになっているんです』」", a: "ホンダ" },
+    { q: "「『休み中でも、リーダーからどんどん自宅に電話がかかってきます』」", a: "ホンダ" },
+
+    // --- 三洋電機 ---
+    { q: "「『精神論が大好きなカルチャーで驚きました。「オマエが作る資料には、魂が入っていない。心血を注げ!」と上司に命令され...』」", a: "三洋電機" },
+    { q: "「『こちらは「死ぬ気でやります!」と答えることを求められる』」", a: "三洋電機" },
+    { q: "「『エラくなる人は、マネジメントがうまい人ではなく、声がデカい人』」", a: "三洋電機" },
+    { q: "「かつての井植体制による独裁で、イエスマン以外は排除される」", a: "三洋電機" },
+
+    // --- 日産自動車 ---
+    { q: "「コピー枚数も数えて、部門ごとに削減目標があり、個人にもさまざまな『必達目標』が課される（コミットメント経営）」", a: "日産自動車" },
+    { q: "「あらゆる会議を1時間でおわらせるのが目標となった」", a: "日産自動車" },
+    { q: "「『上司の残業コミットメントがあって、3カ月で120時間を超えられない。だから正直、仕事をもち帰っている』」", a: "日産自動車" },
+    { q: "「ハンドリング（管理者）と実行（担当者）が明確。30代前半より就任する『チームリーダー』になるまで責任ある仕事はできない」", a: "日産自動車" },
+
+    // --- アリコジャパン ---
+    { q: "「『自分が知るかぎり、ホスト業界に似ている』」", a: "アリコジャパン" },
+    { q: "「支店長より稼いでいる選手がいるように、支店長より稼ぐ営業マンもいる」", a: "アリコジャパン" },
+    { q: "「基本給は低く、フルコミッション（完全歩合）に近い」", a: "アリコジャパン" },
+    { q: "「社内の人間関係はドライになる一方、社外(顧客)との人間関係はウェットになりがち」", a: "アリコジャパン" },
+
+    // --- フジテレビ ---
+    { q: "「視聴率がとれないと、上層階から、編成担当が現場に降りてくる。そして、スタッフルームで怒鳴りまくり、厳しくその原因を追及される」", a: "フジテレビ" },
+    { q: "「『高視聴率を獲得すると、金一封もでる』」", a: "フジテレビ" },
+    { q: "「『実際には250~300時間の残業をしています。1カ月で、会社に21泊したこともある』」", a: "フジテレビ" },
+    { q: "「みなし残業で一律60時間分しか出ないが、実際はそれ以上働いている。家庭崩壊している人が多い」", a: "フジテレビ" },
+
+    // --- ライブドア ---
+    { q: "「『書いてあることは読まなくていい、みればわかるから』という。まさに真逆だ」", a: "ライブドア" },
+    { q: "「体裁ではなく、内容・スピード勝負だから、対人関係に余計なストレスはない」", a: "ライブドア" },
+    { q: "「『社内会議で使うのは、メールのプリントアウトくらい』」", a: "ライブドア" },
+
+    // --- 楽天 ---
+    { q: "「毎週月曜の朝8時から、全社員(約2000人)が出席する全体ミーティングがあるが、8時に入り口が閉められ、遅刻者は閉めだされる」", a: "楽天" },
+    { q: "「胸に名札をつけ、役員も含め全員で椅子の足まで掃除し、机の上も、徹底的に綺麗にする」", a: "楽天" },
+    { q: "「書類を机の上に残したまま席を離れたところをみつかると、始末書を書かねばならない。『ちょっとした規則違反でも、すぐ始末書なんです』」", a: "楽天" },
+    { q: "「新年の仕事始めは、港区の愛宕神社に集団で参拝。誕生日会も、その月が誕生日の人たちは全員参加」", a: "楽天" },
+    { q: "「『東北楽天ゴールデンイーグルス』にも、土曜日ながら、強制参加の応援ツアーが組まれる。『参加するのがあたりまえという空気があり、断りにくい』」", a: "楽天" },
+    { q: "「新卒社員は、まず営業開発本部で2~3カ月間、飛びこみ営業をする。『1カ月で新規出店を6件獲得』などのノルマを課される」", a: "楽天" },
+    { q: "「『兵隊を育成している感じです。全体の8割が兵隊かな』」", a: "楽天" }
+];
+
+// 選択肢のダミー用 指定21社リスト
+const allCompanies = [
+    "ＡＮＡ", "アリコジャパン", "ＮＴＴ東日本", "キャノン", "サントリー", 
+    "三洋電機", "ＪＲ東海", "ＪＴＢ", "ソニー", "東京海上", 
+    "トヨタ", "日産自動車", "日本経済新聞社", "野村證券", "日立", 
+    "富士通", "フジテレビ", "ホンダ", "ライブドア", "リクルート", "楽天"
+];
+
+const QUESTION_COUNT = 23; 
+let currentQuestionIndex = 0;
+let score = 0;
+let shuffledQuiz = [];
+
+function shuffleArray(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+}
+
+function startQuiz() {
+    // 全プールからシャッフルして23問だけ抽出
+    const fullShuffled = [...quizDataPool];
+    shuffleArray(fullShuffled);
+    shuffledQuiz = fullShuffled.slice(0, QUESTION_COUNT);
+    
+    currentQuestionIndex = 0;
+    score = 0;
+    document.getElementById("score").textContent = 0;
+    updateCounter();
+    loadQuestion();
+}
+
+function updateCounter() {
+    document.getElementById("current-q").textContent = currentQuestionIndex + 1;
+}
+
+function loadQuestion() {
+    updateCounter();
+    const qData = shuffledQuiz[currentQuestionIndex];
+    document.getElementById("question-text").textContent = `Q${currentQuestionIndex + 1}. ${qData.q}`;
+    
+    // 表示リセット
+    document.getElementById("result-area").style.display = "none";
+    document.getElementById("options-container").style.display = "grid";
+
+    // 選択肢生成
+    const correctAnswer = qData.a;
+    let options = [correctAnswer];
+    while (options.length < 4) {
+        const randomComp = allCompanies[Math.floor(Math.random() * allCompanies.length)];
+        if (!options.includes(randomComp)) options.push(randomComp);
+    }
+    shuffleArray(options);
+
+    const container = document.getElementById("options-container");
+    container.innerHTML = "";
+    
+    options.forEach(opt => {
+        const btn = document.createElement("button");
+        btn.textContent = opt;
+        btn.onclick = () => checkAnswer(btn, opt, correctAnswer, qData.q);
+        container.appendChild(btn);
+    });
+}
+
+function checkAnswer(btn, selected, correct, currentQ) {
+    // 全ボタン無効化
+    const btns = document.querySelectorAll(".options button");
+    btns.forEach(b => b.disabled = true);
+
+    const resultArea = document.getElementById("result-area");
+    const statusMsg = document.getElementById("status-msg");
+    const relatedList = document.getElementById("related-list");
+    const relatedTitle = document.getElementById("related-title");
+    
+    // 正誤判定
+    if (selected === correct) {
+        btn.classList.add("correct");
+        statusMsg.textContent = "正解！";
+        statusMsg.style.color = "#155724";
+        score++;
+        document.getElementById("score").textContent = score;
+    } else {
+        btn.classList.add("wrong");
+        statusMsg.textContent = `残念… 正解は「${correct}」です`;
+        statusMsg.style.color = "#721c24";
+        btns.forEach(b => { if (b.textContent === correct) b.classList.add("correct"); });
+    }
+
+    // 解説：その会社の「他のエピソード」を全プールから抽出して表示
+    const relatedEpisodes = quizDataPool.filter(item => item.a === correct && item.q !== currentQ);
+    
+    relatedList.innerHTML = "";
+    if (relatedEpisodes.length > 0) {
+        relatedTitle.textContent = `【${correct} の他の出題記述】`;
+        relatedEpisodes.forEach(ep => {
+            const li = document.createElement("li");
+            li.textContent = ep.q;
+            relatedList.appendChild(li);
+        });
+        document.getElementById("related-info").style.display = "block";
+    } else {
+        document.getElementById("related-info").style.display = "none";
+    }
+
+    resultArea.style.display = "block";
+}
+
+function nextQuestion() {
+    currentQuestionIndex++;
+    if (currentQuestionIndex < shuffledQuiz.length) {
+        loadQuestion();
+    } else {
+        const container = document.getElementById("quiz-area");
+        container.innerHTML = `
+            <div style="padding: 20px;">
+                <h2 style="color:#0056b3;">終了！</h2>
+                <p style="font-size:18px;">あなたのスコア: <strong>${score}</strong> / ${QUESTION_COUNT}</p>
+                <p>${score === QUESTION_COUNT ? "素晴らしい！全問正解です！" : "お疲れ様でした！"}</p>
+                <button onclick="location.reload()" style="background:#333; color:white; padding:15px 30px; margin-top:20px;">もう一度挑戦する</button>
+            </div>
+        `;
+    }
+}
+
+// 開始
+startQuiz();
+
+</script>
+</body>
+</html>
